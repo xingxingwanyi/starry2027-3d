@@ -591,7 +591,7 @@ function groupShow(a){
   return events.sort((a,b)=>a.t-b.t);
 }
 function finale(manual=false){
-  if(!active||!prepared)return;
+  if(!active)return;
   if(manual){
     pts.clear();speedX=speedY=0;
     goal.yaw=look.yaw;goal.pitch=.098;goal.zoom=1;
@@ -729,7 +729,7 @@ function fireworks(){
     const visible= (s.x*m[6]+s.y*m[7]+s.z*m[8])>0.;
     const tint=schemes[s.palette][0];
     if(age<0){
-      if(!s.played&&visible){if(sky)sky.lift();s.played=true;}
+      if(!s.played&&visible&&prepared){if(sky)sky.lift();s.played=true;}
       if(!visible)continue;
       const a=1+age/s.travel;
       for(let j=0;j<(compact?34:58);j++){
@@ -744,7 +744,7 @@ function fireworks(){
       }
       continue;
     }
-    if(!s.lit){s.lit=true;if(sky&&visible)sky.boom(130);}
+    if(!s.lit&&prepared){s.lit=true;if(sky&&visible)sky.boom(130);}
     if(k<4){
       lightPos.set([s.x,s.y,s.z,1.23*exp(-age*1.54)+.22*exp(-age*.92)],4*k);lightColor.set(tint,3*k);k++;
     }
@@ -1045,38 +1045,35 @@ function activateGPU(){
   }
   return getCPU();
 }
+const entryButton=el('play'),entryLabel=entryButton.querySelector('span');
+const entryText=entryLabel.textContent;
+function showStage(label){
+  entryLabel.textContent=label||entryText;
+  if(label)entryButton.setAttribute('aria-busy','true');
+  else entryButton.removeAttribute('aria-busy');
+}
 async function enter(repeat=false){
   if(active&&!repeat)return;
   halt();pts.clear();speedX=speedY=0;opening=null;shows=[];nd=ne=0;
   clearTimeout(guideTimer);
   const id=++visit;
   main.setAttribute('inert','');
-  if(sky){sky.unlock();sky.pause(true);}
-  active=true;prepared=false;zone.hidden=false;
+  if(sky){sky.unlock();sky.pause(true);sky.clearEffects();}
+  active=true;prepared=false;
+  if(!repeat){showStage('准备江景…');zone.style.opacity='0';}
+  zone.hidden=false;
   zone.classList.add('intro');
   loading.className='';
-  void loading.offsetWidth;
-  if(sky){
-    sky.clearEffects();
-    const track=sky.trackReady();
-    if(track)await Promise.race([track,new Promise(r=>setTimeout(r,650))]);
-  }
-  if(!active||id!==visit)return;
-  loading.className='counting';
-  void loading.offsetWidth;
-  const zero=performance.now();
-  if(sky)sky.greet(zero);
-  const beat=new Promise(resolve=>setTimeout(()=>{
-    if(active&&visit===id)loading.classList.add('waiting');
-    resolve();
-  },3220));
   syncAudio();hideUI(false);
   try{
     const resources=preload();
     if(!renderer&&!programs)setTimeout(()=>{if(active&&id===visit)beginGPU();},12);
-    await resources;
+    await Promise.all([resources,sky&&sky.trackReady()]);
     if(!active||id!==visit)return;
     if(!renderer){
+      showStage('点亮江畔…');
+      await new Promise(r=>setTimeout(r,24));
+      if(!active||id!==visit)return;
       renderer=activateGPU();
     }
     zone.dataset.renderer=renderer.name;
@@ -1085,13 +1082,24 @@ async function enter(repeat=false){
     else {look.pitch=.098;look.zoom=1;Object.assign(goal,look);}
     time=0;prev=0;fit();
     if(!stagedShow||stagedShow.w!==W||stagedShow.h!==H){stagedShow=stageSpace(look.yaw);lettering(stagedShow);}
-    if(renderer.name==='webgl'){nd=ne=0;renderer.paint();nd=ne=0;}
-    await beat;
+    if(!repeat)showStage('准备烟花…');
+    // Prime the opening frame before starting the recording or the visual clock.
+    finale(repeat);paint();
+    if(!repeat)await new Promise(r=>setTimeout(r,32));
+    if(!active||visit!==id)return;
+    main.style.visibility='hidden';
+    showStage('');
+    zone.style.opacity='';
+    void loading.offsetWidth;
+    loading.className='counting';
+    void loading.offsetWidth;
+    const zero=performance.now();
+    if(sky)sky.greet(zero);
+    await new Promise(r=>setTimeout(r,Math.max(0,3220-(performance.now()-zero))));
     if(!active||visit!==id)return;
     prepared=true;
-    finale(repeat);paint();
+    paint();
     zone.classList.remove('intro');
-    main.style.visibility='hidden';
     loading.className='done';
     canvas.focus({preventScroll:true});
     setGuide(window.matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints||W<600?'滑动环看 · 双指缩放':'拖动环看 · 滚轮缩放',3900);
@@ -1105,6 +1113,7 @@ async function enter(repeat=false){
   }
 }
 function leave(){
+  zone.style.opacity='';showStage('');
   active=false;visit++;zone.classList.remove("intro");loading.className="done";halt();pts.clear();clearTimeout(guideTimer);opening=null;shows=[];
   if(sky)sky.clearEffects();
   main.style.visibility='';main.removeAttribute('inert');zone.hidden=true;

@@ -241,7 +241,8 @@ h2{font:600 24px/1.4 var(--serif);letter-spacing:.13em;text-indent:.13em;margin:
 #terrace.intro .deck-top{z-index:5}
 #terrace.intro .deck-name>*:not(#leave),#terrace.intro .top-actions>*:not(#volume){visibility:hidden}
 #terrace.intro .deck-top button{background:none;border-color:transparent;opacity:.65}
-#loading.waiting .count-art:after{content:'新年快乐';font:600 24px var(--serif);letter-spacing:.23em;white-space:nowrap;color:#ffe1aa}
+#play[aria-busy=true] .burst-icon{animation:warmSpin 1.8s linear infinite}
+@keyframes warmSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.count-art i{display:none}.count-art b{transform:none!important}}
 
 #keepsake{background:#00051bf0;z-index:5}
